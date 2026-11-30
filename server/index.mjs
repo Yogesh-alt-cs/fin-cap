@@ -226,6 +226,12 @@ async function callOpenRouter({
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+    }
+    return Promise.resolve(req.body || {});
+  }
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -432,10 +438,10 @@ function normalizeLevel(raw) {
   return 'Level 1 · Starter';
 }
 
-// ── HTTP Server ────────────────────────────────────────────────────────────────
-const server = http.createServer(async (req, res) => {
+// ── HTTP Request Handler (shared by local Node server & Vercel Serverless) ─────
+export async function handleApiRequest(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  const clientIp = req.socket.remoteAddress || 'local';
+  const clientIp = req.socket?.remoteAddress || req.headers['x-forwarded-for'] || 'local';
 
   // Health check
   if (req.method === 'GET' && url.pathname === '/api/health') {
@@ -746,11 +752,14 @@ const server = http.createServer(async (req, res) => {
       message: err?.message || 'Unexpected server error',
     });
   }
-});
+}
 
-server.listen(PORT, '127.0.0.1', () => {
-  const configured = Boolean(getApiKey() && getApiKey() !== 'your_openrouter_api_key_here');
-  console.log(
-    `[FinCap API] Listening on http://127.0.0.1:${PORT} | provider=openrouter | model=${OR_MODEL} | key=${configured ? 'configured ✓' : 'MISSING — add OPENROUTER_API_KEY to .env'}`,
-  );
-});
+if (!process.env.VERCEL) {
+  const server = http.createServer(handleApiRequest);
+  server.listen(PORT, '127.0.0.1', () => {
+    const configured = Boolean(getApiKey() && getApiKey() !== 'your_openrouter_api_key_here');
+    console.log(
+      `[FinCap API] Listening on http://127.0.0.1:${PORT} | provider=openrouter | model=${OR_MODEL} | key=${configured ? 'configured ✓' : 'MISSING — add OPENROUTER_API_KEY to .env'}`,
+    );
+  });
+}

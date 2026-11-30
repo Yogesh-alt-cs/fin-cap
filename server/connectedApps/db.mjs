@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'fincap-data')
+  : path.resolve(process.cwd(), 'server', 'data');
 const DB_PATH = path.join(DATA_DIR, 'fincap_connected.json');
 
 const EMPTY_DB = {
